@@ -28,6 +28,8 @@ from __future__ import annotations
 import logging
 import os
 import socket
+import threading
+import time
 import traceback
 from datetime import timedelta
 
@@ -41,6 +43,35 @@ from ..provider.errors import AIProviderError
 from ..utils import params
 
 _logger = logging.getLogger(__name__)
+_FALLBACK_LOCK = threading.Lock()
+_FALLBACK_ACTIVE_DBS = set()
+
+
+def _drain_db_jobs(dbname, delay=0.0):
+    """Run pending AI jobs on a daemon thread when cron threads are disabled or runner cron is off."""
+    if delay > 0:
+        time.sleep(delay)
+    with _FALLBACK_LOCK:
+        if dbname in _FALLBACK_ACTIVE_DBS:
+            return
+        _FALLBACK_ACTIVE_DBS.add(dbname)
+    try:
+        from odoo.modules.registry import Registry
+        registry = Registry(dbname)
+        with registry.cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            env['ow.ai.job']._cron_sweep()
+            cr.commit()
+            for _ in range(10):
+                if not env['ow.ai.job']._count_ready_jobs():
+                    break
+                env['ow.ai.job']._cron_run_jobs()
+                cr.commit()
+    except Exception:
+        _logger.exception("ow_ai fallback worker crashed on db %s", dbname)
+    finally:
+        with _FALLBACK_LOCK:
+            _FALLBACK_ACTIVE_DBS.discard(dbname)
 
 _BACKOFF_SECONDS = (5, 20, 60)
 _MAX_ATTEMPTS = 3
@@ -158,12 +189,36 @@ class OwAiJob(models.Model):
             self._wake_runner(at)
         return job
 
+    # Override ow_ai: trigger the runner cron when active, and schedule a postcommit daemon
+    # fallback when max_cron_threads <= 0 or the runner cron is disabled.
     @api.model
     def _wake_runner(self, at=None):
         """Schedule the runner cron (``ir.cron._trigger``) now or at ``at``."""
         cron = self.sudo().env.ref('ow_ai.ir_cron_job_runner', raise_if_not_found=False)
-        if cron:
+        if cron and cron.active:
             cron._trigger(at)
+        if not config['test_enable'] and not is_inline(self.env):
+            cron_threads = int(config.get('max_cron_threads') or 0)
+            if cron_threads <= 0 or not cron or not cron.active:
+                self._schedule_fallback_runner(at)
+
+    @api.model
+    def _schedule_fallback_runner(self, at=None):
+        delay = 0.0
+        now = fields.Datetime.now()
+        if at and at > now:
+            delay = max(0.0, min((at - now).total_seconds(), 60.0))
+        dbname = self.env.cr.dbname
+
+        def _spawn():
+            threading.Thread(
+                target=_drain_db_jobs,
+                args=(dbname, delay),
+                name=f'ow-ai-fallback-{dbname}',
+                daemon=True,
+            ).start()
+
+        self.env.cr.postcommit.add(_spawn)
 
     def _run_inline(self):
         """Run this job now, then each new pending job it left for its session."""
