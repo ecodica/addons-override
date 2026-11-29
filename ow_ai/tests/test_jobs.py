@@ -118,6 +118,27 @@ class TestEnqueue(JobCase):
         self.assertEqual(job.claimed_by, 'test-values')
         self.assertEqual(job.state, 'pending')
 
+    def test_wake_runner_schedules_fallback_when_cron_inactive_or_zero_threads(self):
+        Job = self.env['ow.ai.job'].with_context(ow_ai_inline_jobs=False)
+        cron = self.env.ref('ow_ai.ir_cron_job_runner')
+
+        with patch.dict(config.options, {'test_enable': False, 'max_cron_threads': 0}), \
+                patch.object(type(Job), '_schedule_fallback_runner') as sched:
+            Job._wake_runner()
+            sched.assert_called_once_with(None)
+
+        cron.active = False
+        with patch.dict(config.options, {'test_enable': False, 'max_cron_threads': 2}), \
+                patch.object(type(Job), '_schedule_fallback_runner') as sched:
+            Job._wake_runner()
+            sched.assert_called_once_with(None)
+
+        cron.active = True
+        with patch.dict(config.options, {'test_enable': False, 'max_cron_threads': 2}), \
+                patch.object(type(Job), '_schedule_fallback_runner') as sched:
+            Job._wake_runner()
+            sched.assert_not_called()
+
     def test_the_inline_context_flag_only_counts_in_test_mode(self):
         # a client can send any context key: outside tests the job is queued
         triggers_before = self.runner_triggers()
