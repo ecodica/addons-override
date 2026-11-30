@@ -74,3 +74,13 @@ class TestCodeUnique(TransactionCase):
                         "company_id": self.company_a.id,
                     }
                 )
+
+    def test_05_init_no_exclusive_lock_under_concurrent_reader(self):
+        with self.env.registry.cursor() as reader_cr:
+            reader_cr.execute("SELECT id FROM product_product LIMIT 1")
+            self.env.cr.execute("SET LOCAL lock_timeout = '1s'")
+            self.env.registry.init_models(
+                self.env.cr,
+                ["product.product"],
+                {"models_to_check": True, "update_custom_fields": True},
+            )
