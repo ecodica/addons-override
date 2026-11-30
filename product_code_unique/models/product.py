@@ -3,6 +3,7 @@
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools import sql
 
 
 class ProductProduct(models.Model):
@@ -23,29 +24,38 @@ class ProductProduct(models.Model):
     # Override: replace global unique(default_code) with per-company partial unique index.
     def init(self):
         super().init()
-        self.env.cr.execute(
+        cr = self.env.cr
+        cr.execute(
             """
-            UPDATE product_product pp
-               SET code_company_id = pt.company_id
-              FROM product_template pt
-             WHERE pt.id = pp.product_tmpl_id
-               AND pp.code_company_id IS DISTINCT FROM pt.company_id
-            """
-        )
-        self.env.cr.execute(
-            "ALTER TABLE product_product "
-            "DROP CONSTRAINT IF EXISTS product_product_default_code_uniq"
-        )
-        self.env.cr.execute(
-            "DROP INDEX IF EXISTS product_product_default_code_uniq"
-        )
-        self.env.cr.execute(
-            """
-            CREATE UNIQUE INDEX IF NOT EXISTS product_product_default_code_company_uniq
-            ON product_product (default_code, COALESCE(code_company_id, 0))
-            WHERE default_code IS NOT NULL AND default_code != ''
+            SELECT 1
+              FROM product_product pp
+              JOIN product_template pt ON pt.id = pp.product_tmpl_id
+             WHERE pp.code_company_id IS DISTINCT FROM pt.company_id
+             LIMIT 1
             """
         )
+        if cr.fetchone():
+            cr.execute(
+                """
+                UPDATE product_product pp
+                   SET code_company_id = pt.company_id
+                  FROM product_template pt
+                 WHERE pt.id = pp.product_tmpl_id
+                   AND pp.code_company_id IS DISTINCT FROM pt.company_id
+                """
+            )
+        if sql.constraint_definition(cr, "product_product", "product_product_default_code_uniq"):
+            sql.drop_constraint(cr, "product_product", "product_product_default_code_uniq")
+        if sql.index_exists(cr, "product_product_default_code_uniq"):
+            sql.drop_index(cr, "product_product_default_code_uniq", "product_product")
+        if not sql.index_exists(cr, "product_product_default_code_company_uniq"):
+            cr.execute(
+                """
+                CREATE UNIQUE INDEX product_product_default_code_company_uniq
+                ON product_product (default_code, COALESCE(code_company_id, 0))
+                WHERE default_code IS NOT NULL AND default_code != ''
+                """
+            )
 
     # Override: populate code_company_id before INSERT so the SQL partial unique
     # index sees the real company_id immediately rather than NULL pre-recompute.
