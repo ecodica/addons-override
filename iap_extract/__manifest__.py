@@ -12,7 +12,7 @@
         'data/iap_service_data.xml',
         'data/mail_template_data.xml',
     ],
-    'auto_install': True,
+    'auto_install': False,
     'author': 'Odoo S.A.',
     'license': 'OEEL-1',
     'assets': {
