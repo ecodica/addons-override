@@ -11,7 +11,7 @@
         only then the AI module is auto-installed.
     ''',
     'depends': ['mail'],
-    'auto_install': True,
+    'auto_install': False,
     'post_init_hook': '_auto_install_ai',
     'author': 'Odoo S.A.',
     'license': 'OEEL-1',
