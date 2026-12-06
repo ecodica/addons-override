@@ -16,7 +16,10 @@
                     icon="fa-truck"
                     invisible="picking_count == 0"
                 >
-                    <field name="picking_count" widget="statinfo" string="Delivery" />
+                    <field name="picking_count" widget="statinfo" string="Receipts"
+                           invisible="move_type not in ('in_invoice', 'in_refund', 'in_receipt')"/>
+                    <field name="picking_count" widget="statinfo" string="Deliveries"
+                           invisible="move_type in ('in_invoice', 'in_refund', 'in_receipt')"/>
                 </button>
             </div>
             <xpath expr="//field[@name='invoice_line_ids']//list" position="inside">

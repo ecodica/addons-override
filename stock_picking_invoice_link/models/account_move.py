@@ -5,7 +5,7 @@
 # Copyright 2020 Manuel Calero - Tecnativa
 # License AGPL-3 - See http://www.gnu.org/licenses/agpl-3.0.html
 
-from odoo import Command, api, fields, models
+from odoo import Command, _, api, fields, models
 
 
 class AccountMove(models.Model):
@@ -46,6 +46,11 @@ class AccountMove(models.Model):
         form_view_name = "stock.view_picking_form"
         result = self.env["ir.actions.act_window"]._for_xml_id(
             "stock.action_picking_tree_all"
+        )
+        result["name"] = (
+            _("Receipts")
+            if self.move_type in ("in_invoice", "in_refund", "in_receipt")
+            else _("Deliveries")
         )
         if len(self.picking_ids) > 1:
             result["domain"] = f"[('id', 'in', {self.picking_ids.ids})]"
