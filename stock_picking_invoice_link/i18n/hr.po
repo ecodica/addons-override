@@ -26,6 +26,20 @@ msgid "Delivery"
 msgstr "Otpremnica"
 
 #. module: stock_picking_invoice_link
+#. odoo-python
+#: code:addons/stock_picking_invoice_link/models/account_move.py:0
+#: model_terms:ir.ui.view,arch_db:stock_picking_invoice_link.invoice_form
+msgid "Deliveries"
+msgstr "Otpremnice"
+
+#. module: stock_picking_invoice_link
+#. odoo-python
+#: code:addons/stock_picking_invoice_link/models/account_move.py:0
+#: model_terms:ir.ui.view,arch_db:stock_picking_invoice_link.invoice_form
+msgid "Receipts"
+msgstr "Primke"
+
+#. module: stock_picking_invoice_link
 #: model:ir.model.fields,field_description:stock_picking_invoice_link.field_account_move__display_name
 #: model:ir.model.fields,field_description:stock_picking_invoice_link.field_account_move_line__display_name
 #: model:ir.model.fields,field_description:stock_picking_invoice_link.field_account_move_reversal__display_name
