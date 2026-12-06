@@ -64,7 +64,8 @@ def _run_one_tool_call(env, tools, call, *, record, agent, tool_state=None):
 
 
 def run_direct(env, session, instructions, message_parts, *, tools=None, record=None, agent=None,
-                schema=None, timeout=None, max_rounds=None, kind='direct', on_step=None, tool_state=None) -> list:
+                schema=None, timeout=None, max_rounds=None, kind='direct', on_step=None, tool_state=None,
+                _meta: dict | None = None) -> list:
     """Run the stateless request/tool-call loop. Returns the final list of content parts.
 
     ``session`` may be an empty ``ow.ai.session`` recordset (or ``None``):
@@ -113,6 +114,8 @@ def run_direct(env, session, instructions, message_parts, *, tools=None, record=
         tool_calls = [part for part in content if part.get('type') == 'tool_call']
 
         if not tool_calls:
+            if _meta is not None:
+                _meta['finish_reason'] = result.get('finish_reason')
             return [part for part in content if part.get('type') != 'tool_call']
 
         step_results = []
@@ -135,14 +138,17 @@ def run_structured(env, session, instructions, message_parts, schema, **kw) -> d
     """Run :func:`run_direct` with structured output, parsing the answer as JSON.
 
     Retries once (with a nudge appended to the user message) on invalid
-    JSON; raises ``ValueError`` if the retry also fails to parse.
+    JSON; raises ``ValueError`` if the retry also fails to parse or the
+    output hit token length limits (``finish_reason == 'length'``).
     """
-    parts = run_direct(env, session, instructions, message_parts, schema=schema, **kw)
+    meta: dict = {}
+    parts = run_direct(env, session, instructions, message_parts, schema=schema, _meta=meta, **kw)
     text = ''.join(part.get('text', '') for part in parts if part.get('type') == 'text')
     try:
         return json.loads(text)
-    except ValueError:
-        pass
+    except ValueError as exc:
+        if meta.get('finish_reason') == 'length':
+            raise ValueError("The model output exceeded maximum token length (finish_reason=length).") from exc
 
     retry_parts = list(message_parts) + [text_part("Return only valid JSON matching the schema.")]
     parts = run_direct(env, session, instructions, retry_parts, schema=schema, **kw)
