@@ -25,9 +25,12 @@ class StockPicking(models.Model):
         """
         self.ensure_one()
         form_view_name = "account.view_move_form"
-        result = self.env["ir.actions.act_window"]._for_xml_id(
-            "account.action_move_out_invoice_type"
+        action_xmlid = (
+            "account.action_move_in_invoice_type"
+            if self.picking_type_code == "incoming"
+            else "account.action_move_out_invoice_type"
         )
+        result = self.env["ir.actions.act_window"]._for_xml_id(action_xmlid)
         if len(self.invoice_ids) > 1:
             result["domain"] = f"[('id', 'in', {self.invoice_ids.ids})]"
         else:
