@@ -128,7 +128,21 @@ class RoleManagement(models.Model):
             for role in record.role_ids:
                 if not role.role_management_id:
                     role.write({'role_management_id': record.id})
+        self.env.registry.clear_cache()
         return records
+
+    # Clear menu/view caches when hidden menus or linked roles change.
+    def write(self, vals):
+        res = super().write(vals)
+        if 'menu_ids' in vals or 'role_ids' in vals:
+            self.env.registry.clear_cache()
+        return res
+
+    # Clear menu/view caches when a role management restriction is deleted.
+    def unlink(self):
+        res = super().unlink()
+        self.env.registry.clear_cache()
+        return res
 
     def action_open_domain_form(self):
         """Opens the domain form when clicking on domain_id"""

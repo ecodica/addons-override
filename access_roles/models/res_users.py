@@ -91,4 +91,5 @@ class ResUsers(models.Model):
                 self.write({
                     'group_ids': [Command.unlink(gid) for gid in groups_list]
                 })
+            self.env.registry.clear_cache()
         return result
