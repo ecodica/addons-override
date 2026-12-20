@@ -19,13 +19,15 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
-from odoo import api, models, tools
+from odoo import api, models
 
 
 class IrUiMenu(models.Model):
     """Extend ir.ui.menu to apply role-based UI restrictions."""
     _inherit = 'ir.ui.menu'
 
+    # Exclude menus hidden by the user's access role without overriding
+    # load_menus cache keys (uid/lang/roles/companies remain intact).
     @api.model
     def _visible_menu_ids(self, debug=False):
         """Override to dynamically hide menus based on role management."""
@@ -35,9 +37,3 @@ class IrUiMenu(models.Model):
         if role.role_management_id and role.role_management_id.menu_ids:
             hidden_menu_ids.update(role.role_management_id.menu_ids.ids)
         return visible_menu_ids - hidden_menu_ids
-
-    @api.model
-    @tools.ormcache('frozenset(self.env.user._get_group_ids())', 'debug')
-    def load_menus(self, debug=False):
-        """Override to ensure menus are loaded with caching."""
-        return super().load_menus(debug=debug)
