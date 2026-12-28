@@ -6,9 +6,12 @@ from odoo import api, fields, models
 class StockPicking(models.Model):
     _inherit = "stock.picking"
 
+    # "Relation" from the module that defines the field: a label a later
+    # module changes loses its translations whenever a module loaded in
+    # between is upgraded on its own
     delivery_zone_id = fields.Many2one(
         comodel_name="partner.delivery.zone",
-        string="Delivery Zone",
+        string="Relation",
         index=True,
         store=True,
         readonly=False,
